@@ -2,14 +2,14 @@ package com.banking.backend.auth.service;
 
 import com.banking.backend.auth.dto.LoginRequest;
 import com.banking.backend.auth.dto.LoginResponse;
+import com.banking.backend.exception.InactiveUserException;
+import com.banking.backend.exception.InvalidCredentialsException;
 import com.banking.backend.user.model.User;
 import com.banking.backend.user.model.UserStatus;
 import com.banking.backend.user.repository.UserRepository;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 // Enthält die Logik für den Login.
 @Service
@@ -34,25 +34,18 @@ public class AuthService {
 
         // Benutzer anhand des Benutzernamens suchen.
         User user = userRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "Benutzername oder Passwort ist falsch."));
+                .orElseThrow(InvalidCredentialsException::new);
 
 
         // Eingegebenes Passwort mit dem gespeicherten Hash vergleichen.
         boolean passwordCorrect = passwordEncoder.matches(request.getPassword(), user.getPassword());
         if (!passwordCorrect) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Benutzername oder Passwort ist falsch.");
+            throw new InvalidCredentialsException();
         }
 
         // Gesperrte oder deaktivierte Benutzer dürfen sich nicht anmelden.
         if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Benutzerkonto ist nicht aktiv."
-            );
+            throw new InactiveUserException();
         }
 
 

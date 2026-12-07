@@ -49,7 +49,6 @@ public class UserController {
         return userService.createUser(request);
     }
 
-
     // Gibt alle Benutzer zurück.
     // GET /api/users
     @GetMapping

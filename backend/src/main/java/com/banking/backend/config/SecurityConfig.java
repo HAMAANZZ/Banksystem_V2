@@ -14,10 +14,11 @@ import org.springframework.security.web.SecurityFilterChain;
  *   gecachte Kette. Dabei werden die definierten Matcher (z.B. permitAll())
  *   zur Laufzeit gegen den tatsächlichen Request geprüft.
  */
+
 @Configuration
 public class SecurityConfig {
 
-    //Anfrage  ==>>  SecurityFilterChain, erlaubt? ==>>  Controller
+    // Anfrage ==>> SecurityFilterChain, erlaubt? ==>> Controller
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
@@ -38,7 +39,7 @@ public class SecurityConfig {
 
                         // Benutzerliste laden
                         // NUR vorübergehend für die Entwicklung
-                        //SPÄTER MIT TOCKEN Prüfen ob es sich um einen Admin handelt
+                        // SPÄTER MIT TOCKEN Prüfen ob es sich um einen Admin handelt
                         .requestMatchers(HttpMethod.GET, "/api/users").permitAll()
 
                         .requestMatchers(HttpMethod.GET, "/api/accounts/**").permitAll()
@@ -48,8 +49,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/users/**").permitAll()
                         // Alles andere bleibt geschützt.
                         .anyRequest()
-                        .authenticated()
-                );
+                        .authenticated());
 
         // Erstellt die konfigurierte SecurityFilterChain.
         return http.build();

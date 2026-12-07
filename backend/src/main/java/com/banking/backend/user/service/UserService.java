@@ -1,28 +1,23 @@
 package com.banking.backend.user.service;
 
-import com.banking.backend.user.dto.CreateUserRequest;
-import com.banking.backend.user.dto.UserResponse;
-import com.banking.backend.user.model.User;
-import com.banking.backend.user.repository.UserRepository;
-
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-
 import com.banking.backend.account.model.Account;
 import com.banking.backend.account.repository.AccountRepository;
+import com.banking.backend.exception.AdminOperationException;
+import com.banking.backend.exception.DuplicateUserException;
+import com.banking.backend.exception.UserNotFoundException;
+import com.banking.backend.transaction.repository.TransactionRepository;
+import com.banking.backend.user.dto.CreateUserRequest;
+import com.banking.backend.user.dto.UserResponse;
+import com.banking.backend.user.model.Role;
+import com.banking.backend.user.model.User;
+import com.banking.backend.user.model.UserStatus;
+import com.banking.backend.user.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
-
-import com.banking.backend.account.model.Account;
-import com.banking.backend.transaction.repository.TransactionRepository;
-import com.banking.backend.user.model.Role;
-import com.banking.backend.user.model.UserStatus;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * CreateUserRequest → UserService → Username vorhanden? → E-Mail vorhanden?
@@ -53,10 +48,10 @@ public class UserService {
     public UserResponse disableUser(Long userId) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Benutzer wurde nicht gefunden."));
+                .orElseThrow(UserNotFoundException::new);
 
         if (user.getRole() == Role.ADMIN) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ein Administrator kann nicht deaktiviert werden.");
+            throw new AdminOperationException("Ein Administrator kann nicht deaktiviert werden.");
         }
 
         user.setStatus(UserStatus.DISABLED);
@@ -70,10 +65,10 @@ public class UserService {
     public void deleteUser(Long userId) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Benutzer wurde nicht gefunden."));
+                .orElseThrow(UserNotFoundException::new);
 
         if (user.getRole() == Role.ADMIN) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ein Administrator kann nicht gelöscht werden.");
+            throw new AdminOperationException("Ein Administrator kann nicht gelöscht werden.");
         }
 
         accountRepository.findByUserId(userId).ifPresent(account -> {
@@ -92,16 +87,12 @@ public class UserService {
 
         // Benutzername darf nicht doppelt vorkommen.
         if (userRepository.existsByUsername(request.getUsername())) {
-            throw new IllegalArgumentException(
-                    "Benutzername existiert bereits."
-            );
+            throw new DuplicateUserException("Benutzername existiert bereits.");
         }
 
         // E Mail Adresse darf nicht doppelt vorkommen.
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException(
-                    "E Mail Adresse existiert bereits."
-            );
+            throw new DuplicateUserException("E Mail Adresse existiert bereits.");
         }
 
 
@@ -137,16 +128,10 @@ public class UserService {
     public UserResponse activateUser(Long userId) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Benutzer wurde nicht gefunden."
-                ));
+                .orElseThrow(UserNotFoundException::new);
 
         if (user.getRole() == Role.ADMIN) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Der Administrator muss nicht aktiviert werden."
-            );
+            throw new AdminOperationException("Der Administrator muss nicht aktiviert werden.");
         }
 
         user.setStatus(UserStatus.ACTIVE);

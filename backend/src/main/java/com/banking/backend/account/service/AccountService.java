@@ -3,17 +3,18 @@ package com.banking.backend.account.service;
 import com.banking.backend.account.dto.AccountResponse;
 import com.banking.backend.account.model.Account;
 import com.banking.backend.account.repository.AccountRepository;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.math.BigDecimal;
-
+import com.banking.backend.exception.AccountNotFoundException;
+import com.banking.backend.exception.InsufficientFundsException;
+import com.banking.backend.exception.InvalidAmountException;
+import com.banking.backend.exception.InvalidTransferException;
 import com.banking.backend.transaction.model.BankTransaction;
 import com.banking.backend.transaction.model.TransactionType;
 import com.banking.backend.transaction.repository.TransactionRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
 
 // Enthält die Geschäftslogik für Bankkonten.
 @Service
@@ -35,7 +36,8 @@ public class AccountService {
     // Lädt das Konto eines Benutzers.
     public AccountResponse getAccountByUserId(Long userId) {
 
-        Account account = accountRepository.findByUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Konto wurde nicht gefunden."));
+        Account account = accountRepository.findByUserId(userId)
+                .orElseThrow(AccountNotFoundException::new);
 
         return convertToResponse(account);
     }
@@ -44,27 +46,27 @@ public class AccountService {
     public AccountResponse transfer(Long senderUserId, String receiverAccountNumber, BigDecimal amount) {
 
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Der Überweisungsbetrag muss größer als 0 sein.");
+            throw new InvalidAmountException("Der Überweisungsbetrag muss größer als 0 sein.");
         }
 
         if (receiverAccountNumber == null || receiverAccountNumber.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Die Empfänger Kontonummer darf nicht leer sein.");
+            throw new InvalidTransferException("Die Empfänger Kontonummer darf nicht leer sein.");
         }
 
         receiverAccountNumber = receiverAccountNumber.trim();
 
         Account senderAccount = accountRepository.findByUserId(senderUserId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Senderkonto wurde nicht gefunden."));
+                .orElseThrow(() -> new AccountNotFoundException("Senderkonto wurde nicht gefunden."));
 
         Account receiverAccount = accountRepository.findByAccountNumber(receiverAccountNumber)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empfängerkonto wurde nicht gefunden."));
+                .orElseThrow(() -> new AccountNotFoundException("Empfängerkonto wurde nicht gefunden."));
 
         if (senderAccount.getId().equals(receiverAccount.getId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Eine Überweisung auf das eigene Konto ist nicht möglich.");
+            throw new InvalidTransferException("Eine Überweisung auf das eigene Konto ist nicht möglich.");
         }
 
         if (senderAccount.getBalance().compareTo(amount) < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nicht genügend Guthaben.");
+            throw new InsufficientFundsException();
         }
 
         BigDecimal senderNewBalance = senderAccount.getBalance().subtract(amount);
@@ -99,12 +101,13 @@ public class AccountService {
 
         // Zusätzliche Sicherheitsprüfung.
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Der Einzahlungsbetrag muss größer als 0 sein.");
+            throw new InvalidAmountException("Der Einzahlungsbetrag muss größer als 0 sein.");
         }
 
 
         // Konto des Benutzers suchen.
-        Account account = accountRepository.findByUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Konto wurde nicht gefunden."));
+        Account account = accountRepository.findByUserId(userId)
+                .orElseThrow(AccountNotFoundException::new);
         // Aktuellen Kontostand holen.
         BigDecimal currentBalance = account.getBalance();
         // Einzahlung zum Kontostand addieren.
@@ -141,20 +144,20 @@ public class AccountService {
     public AccountResponse withdraw(Long userId, BigDecimal amount) {
         // Betrag prüfen.
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Der Auszahlungsbetrag muss größer als 0 sein.");
+            throw new InvalidAmountException("Der Auszahlungsbetrag muss größer als 0 sein.");
         }
 
 
         // Konto des Benutzers laden.
         Account account = accountRepository
                 .findByUserId(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Konto wurde nicht gefunden."));
+                .orElseThrow(AccountNotFoundException::new);
 
 
         // Prüfen, ob genug Geld vorhanden ist.
         if (account.getBalance().compareTo(amount) < 0) {
 
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nicht genügend Guthaben.");
+            throw new InsufficientFundsException();
         }
 
 

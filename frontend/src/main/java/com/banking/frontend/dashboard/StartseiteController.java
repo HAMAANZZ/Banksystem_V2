@@ -19,13 +19,13 @@ import javafx.stage.Stage;
 
 import tools.jackson.databind.ObjectMapper;
 
-import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.text.NumberFormat;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 
@@ -165,49 +165,17 @@ public class StartseiteController {
         }
 
 
-        // Eingabe holen.
-        String input = result.get().trim();
-        // Deutsches Komma erlauben.
-        input = input.replace(",", ".");
-        try {
-
-            // Text in BigDecimal umwandeln.
-            BigDecimal amount = new BigDecimal(input);
-
-            // Betrag muss größer als 0 sein.
-            if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                showError("Der Betrag muss größer als 0 sein.");
-                return;
-            }
-
-
-            // Maximal zwei Nachkommastellen erlauben.
-            if (amount.scale() > 2) {
-                showError("Der Betrag darf maximal zwei Nachkommastellen haben.");
-                return;
-            }
-
-            // Einzahlung an Backend senden.
-            deposit(amount);
-
-
-        } catch (NumberFormatException exception) {
-            showError("Bitte einen gültigen Betrag eingeben.");
-        }
+        deposit(normalizeAmountInput(result.get()));
     }
 
 
     // Sendet die Einzahlung an das Backend.
-    private void deposit(BigDecimal amount) {
+    private void deposit(String amount) {
 
         try {
 
             // JSON für das Backend.
-            String json = """
-                    {
-                        "amount": %s
-                    }
-                    """.formatted(amount.toPlainString());
+            String json = objectMapper.writeValueAsString(Map.of("amount", amount));
 
 
             // POST Anfrage erstellen.
@@ -319,43 +287,15 @@ public class StartseiteController {
         }
 
 
-        String input = result.get().trim();
-
-        input = input.replace(",", ".");
-
-        try {
-
-            BigDecimal amount = new BigDecimal(input);
-
-
-            if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                showError("Der Betrag muss größer als 0 sein.");
-                return;
-            }
-
-
-            if (amount.scale() > 2) {
-                showError("Der Betrag darf maximal zwei Nachkommastellen haben.");
-                return;
-            }
-            withdraw(amount);
-
-
-        } catch (NumberFormatException exception) {
-            showError("Bitte einen gültigen Betrag eingeben.");
-        }
+        withdraw(normalizeAmountInput(result.get()));
     }
 
-    private void withdraw(BigDecimal amount) {
+    private void withdraw(String amount) {
 
 
         try {
 
-            String json = """
-                    {
-                        "amount": %s
-                    }
-                    """.formatted(amount.toPlainString());
+            String json = objectMapper.writeValueAsString(Map.of("amount", amount));
 
 
             HttpRequest request = HttpRequest.newBuilder().uri(URI.create(
@@ -404,10 +344,6 @@ public class StartseiteController {
         }
 
         String receiverAccountNumber = accountResult.get().trim();
-        if (receiverAccountNumber.isBlank()) {
-            showError("Bitte eine Kontonummer eingeben.");
-            return;
-        }
 
         TextInputDialog amountDialog = new TextInputDialog();
         amountDialog.setTitle("Überweisung");
@@ -419,37 +355,22 @@ public class StartseiteController {
             return;
         }
 
-        String input = amountResult.get().trim().replace(",", ".");
-        try {
-            BigDecimal amount = new BigDecimal(input);
-
-            if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                showError("Der Betrag muss größer als 0 sein.");
-                return;
-            }
-
-            if (amount.scale() > 2) {
-                showError("Der Betrag darf maximal zwei Nachkommastellen haben.");
-                return;
-            }
-
-            transfer(receiverAccountNumber, amount);
-
-        } catch (NumberFormatException exception) {
-            showError("Bitte einen gültigen Betrag eingeben.");
-        }
+        transfer(receiverAccountNumber, normalizeAmountInput(amountResult.get()));
     }
 
-    private void transfer(String receiverAccountNumber, BigDecimal amount) {
+    // Erlaubt ein Dezimalkomma. Die API prüft den Eingabewert.
+    private String normalizeAmountInput(String input) {
+        return input.trim().replace(',', '.');
+    }
+
+    private void transfer(String receiverAccountNumber, String amount) {
 
         try {
 
-            String json = """
-                    {
-                        "receiverAccountNumber": "%s",
-                        "amount": %s
-                    }
-                    """.formatted(receiverAccountNumber, amount.toPlainString());
+            String json = objectMapper.writeValueAsString(Map.of(
+                    "receiverAccountNumber", receiverAccountNumber,
+                    "amount", amount
+            ));
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("http://localhost:8080/api/accounts/user/" + userId + "/transfer"))

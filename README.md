@@ -513,3 +513,33 @@ Aktuell umgesetzt:
 Java Fullstack Lernprojekt
 
 </div>
+
+
+**Automatisierte Builds mit GitHub Actions**
+
+Der Workflow `.github/workflows/backend.yml` läuft bei Pushes auf `main`, bei Pull Requests nach `main` und bei einem manuellen Start über den Reiter „Actions“.
+
+Der Job `verify` verwendet Java 21 und führt die vorhandenen Tests sowie den Mavenbuild aus:
+
+```powershell
+mvn --batch-mode --no-transfer-progress -pl backend -DfailIfNoTests=true clean verify spring-boot:repackage
+```
+
+Die API Tests verwenden eine eigene H2 Datenbank im PostgreSQL Modus. Die Pipeline benötigt dafür keine Zugangsdaten zur lokalen PostgreSQL Datenbank. Die Surefire Testberichte werden für sieben Tage als Artefakt `backend-testberichte` gespeichert. Anschließend prüft ein Dockerbuild das vorhandene Dockerfile.
+
+Nach einem erfolgreichen Lauf auf `main` übernimmt der Job `publish` die bereits getestete JAR Datei und veröffentlicht das Backendimage in der GitHub Container Registry:
+
+| Tag | Bedeutung |
+|---|---|
+| `ghcr.io/hamaanzz/banksystem-backend:latest` | Zuletzt erfolgreich veröffentlichter Stand |
+| `ghcr.io/hamaanzz/banksystem-backend:COMMIT_SHA` | Image zum jeweiligen Git Commit |
+
+Die Anmeldung erfolgt mit dem automatisch bereitgestellten `GITHUB_TOKEN`. Das Schreibrecht `packages: write` gilt ausschließlich für den Job `publish`. Pull Requests führen die Tests und den Dockerbuild aus; die Veröffentlichung erfolgt auf `main`.
+
+Die Pipeline veröffentlicht das Image. Der Start auf einer Testumgebung wird in einem späteren Schritt automatisiert. Bei der ersten Veröffentlichung ist das Paket standardmäßig privat. Es ist im angemeldeten GitHub Konto unter „Packages“ sichtbar.
+
+Für den lokalen Start gelten weiterhin die Befehle im Abschnitt „Starten“ sowie:
+
+```powershell
+docker compose up -d --build
+```
